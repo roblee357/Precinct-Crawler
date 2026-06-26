@@ -109,18 +109,22 @@ def check_chrome_installation():
     try:
         # Try to get Chrome binary location
         options = webdriver.ChromeOptions()
-        options.binary_location = None  # Force auto-detection
-        service = Service()
-        driver = webdriver.Chrome(options=options, service=service)
-        chrome_path = options.binary_location
-        driver.quit()
         
-        if chrome_path and os.path.exists(chrome_path):
-            print(f"Chrome found at: {chrome_path}")
-            return True
-        else:
-            print("Chrome not found in default locations. Please install Google Chrome.")
-            return False
+        # Common Chrome installation paths on Windows
+        chrome_paths = [
+            os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
+            os.path.expandvars(r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"),
+            os.path.expandvars(r"%LocalAppData%\Google\Chrome\Application\chrome.exe")
+        ]
+        
+        # Check if Chrome exists in any of the common locations
+        for path in chrome_paths:
+            if os.path.exists(path):
+                print(f"Chrome found at: {path}")
+                return True
+                
+        print("Chrome not found in default locations. Please install Google Chrome.")
+        return False
     except Exception as e:
         print(f"Chrome detection failed: {str(e)}")
         print("Requirements:")
