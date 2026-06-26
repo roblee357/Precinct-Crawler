@@ -25,11 +25,11 @@ def fetch_page(url):
     options.add_argument('user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36')
     
     try:
-        # Manually specify ChromeDriver path for 64-bit Windows
-        driver_path = r"C:\chromedriver\chromedriver.exe"  # You'll need to create this folder and download ChromeDriver
+        # Use webdriver-manager to get correct ChromeDriver
+        chrome_version = ChromeDriverManager(path=r"C:\chromedriver", version="latest").install()
         
         # Configure ChromeDriver service
-        service = Service(executable_path=driver_path)
+        service = Service(executable_path=chrome_version)
         
         # Specify ChromeDriver options
         driver = webdriver.Chrome(
