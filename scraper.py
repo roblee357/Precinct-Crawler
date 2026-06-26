@@ -18,7 +18,15 @@ def fetch_page(url):
     options.add_argument('user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36')
     
     try:
-        driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
+        # Explicitly specify ChromeDriver path and version
+        chrome_version = ChromeDriverManager().install()
+        print(f"Using ChromeDriver version: {chrome_version}")
+        
+        # Configure ChromeDriver service
+        service = Service(chrome_version)
+        service.start()
+        
+        driver = webdriver.Chrome(service=service, options=options)
         driver.get(url)
         time.sleep(5)  # Wait for JavaScript to load
         html = driver.page_source
@@ -26,6 +34,10 @@ def fetch_page(url):
         return html
     except Exception as e:
         print(f"Error fetching page: {e}")
+        print("Please ensure:")
+        print("1. Google Chrome is installed")
+        print("2. Chrome version matches ChromeDriver version")
+        print("3. You're using 64-bit Chrome on a 64-bit system")
         return None
 
 def parse_precinct_data(html):
@@ -91,7 +103,22 @@ def save_to_csv(data, filename):
                     'total_votes': precinct['total_votes']
                 })
 
+def check_chrome_installation():
+    """Check if Chrome is properly installed"""
+    try:
+        # Try to get Chrome version
+        chrome_path = ChromeDriverManager().get_chrome_version()
+        print(f"Chrome found at: {chrome_path}")
+        return True
+    except Exception as e:
+        print(f"Chrome not found: {e}")
+        print("Please install Google Chrome from https://www.google.com/chrome/")
+        return False
+
 def main():
+    if not check_chrome_installation():
+        return
+    
     html = fetch_page(BASE_URL)
     if html:
         data = parse_precinct_data(html)
