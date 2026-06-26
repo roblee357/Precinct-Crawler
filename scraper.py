@@ -23,30 +23,45 @@ def parse_precinct_data(html):
     soup = BeautifulSoup(html, 'html.parser')
     results = []
     
-    # Find all precinct headings (format appears to be "GREENVILLE xx")
-    precinct_headings = soup.find_all(text=re.compile(r'GREENVILLE \d+'))
+    # Find all tables containing precinct data
+    tables = soup.find_all('table')
     
-    for heading in precinct_headings:
-        precinct_name = heading.strip()
-        parent_div = heading.find_parent('div')
-        
-        if not parent_div:
+    for table in tables:
+        # Look for table rows containing candidate data
+        rows = table.find_all('tr')
+        if len(rows) < 4:  # Skip small tables that aren't results tables
             continue
             
+        # Extract precinct name from first row if present
+        first_row = rows[0].text.strip()
+        if not first_row.startswith('GREENVILLE'):
+            continue
+            
+        precinct_name = first_row.split('\n')[0].strip()
         votes = {}
         
-        # Extract candidate votes - looking for patterns like "75 (23.15%)"
-        candidates = ['David Atchley', 'Robert E Lee', 'William Timmons']
-        
-        # Find all percentage patterns following candidate names
-        for candidate in candidates:
-            candidate_pattern = re.compile(rf'{re.escape(candidate)}.*?(\d+) \((\d+\.\d+%)\)')
-            match = candidate_pattern.search(str(parent_div))
-            if match:
-                votes[candidate] = {
-                    'votes': int(match.group(1)),
-                    'percentage': match.group(2)
-                }
+        # Each candidate has 2 rows - name row and percentage row
+        for i in range(1, len(rows)-1, 2):
+            candidate_row = rows[i].text.strip()
+            perc_row = rows[i+1].text.strip()
+            
+            # Extract candidate name and votes
+            candidate_name = candidate_row.split('\n')[0].strip()
+            if candidate_name not in ['David Atchley', 'Robert E Lee', 'William Timmons']:
+                continue
+                
+            # Extract vote count and percentage
+            vote_text = candidate_row.split('\n')[-1].strip()
+            perc_text = perc_row.strip()
+            
+            # Clean and parse numbers
+            vote_count = int(re.sub(r'[^\d]', '', vote_text.split()[0]))
+            percentage = re.search(r'(\d+\.\d+)%', perc_text).group(1)
+            
+            votes[candidate_name] = {
+                'votes': vote_count,
+                'percentage': float(percentage)
+            }
         
         if votes:
             results.append({
@@ -59,8 +74,14 @@ def parse_precinct_data(html):
 
 def save_to_csv(data, filename):
     """Save scraped data to CSV"""
-    with open(filename, 'w', newline='') as f:
-        writer = csv.DictWriter(f, fieldnames=['precinct', 'candidate', 'votes', 'percentage'])
+    with open(filename, 'w', newline='', encoding='utf-8') as f:
+        writer = csv.DictWriter(f, fieldnames=[
+            'precinct', 
+            'candidate', 
+            'votes', 
+            'percentage',
+            'total_votes'
+        ])
         writer.writeheader()
         
         for precinct in data:
@@ -69,7 +90,8 @@ def save_to_csv(data, filename):
                     'precinct': precinct['precinct'],
                     'candidate': candidate,
                     'votes': vote_data['votes'],
-                    'percentage': vote_data['percentage']
+                    'percentage': f"{vote_data['percentage']}%",
+                    'total_votes': precinct['total_votes']
                 })
 
 def main():
