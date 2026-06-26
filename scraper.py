@@ -1,20 +1,30 @@
-import requests
+from selenium import webdriver
+from selenium.webdriver.chrome.service import Service
+from webdriver_manager.chrome import ChromeDriverManager
 from bs4 import BeautifulSoup
+import time
 import re
 import csv
 
-BASE_URL = "https://www.enr-scvotes.org/SC/Greenville/126317/web.345435/#/detail/0014"
+BASE_URL = "https://www.enr-scvotes.org/SC/Greenville/126317/web.345435/#/detail/0014?v=375567%2F&voteType=ALL&precinct=ALL&party=ALL"
 
 def fetch_page(url):
-    """Fetch the webpage content"""
-    headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-    }
+    """Fetch the webpage content using Selenium"""
+    options = webdriver.ChromeOptions()
+    options.add_argument('--headless')  # Run in headless mode
+    options.add_argument('--disable-gpu')
+    options.add_argument('--no-sandbox')
+    options.add_argument('--disable-dev-shm-usage')
+    options.add_argument('user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36')
+    
     try:
-        response = requests.get(url, headers=headers)
-        response.raise_for_status()
-        return response.text
-    except requests.RequestException as e:
+        driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
+        driver.get(url)
+        time.sleep(5)  # Wait for JavaScript to load
+        html = driver.page_source
+        driver.quit()
+        return html
+    except Exception as e:
         print(f"Error fetching page: {e}")
         return None
 
@@ -23,44 +33,31 @@ def parse_precinct_data(html):
     soup = BeautifulSoup(html, 'html.parser')
     results = []
     
-    # Find all tables containing precinct data
-    tables = soup.find_all('table')
+    # Find all precinct sections
+    precinct_sections = soup.find_all('div', {'class': 'precinct-section'})
     
-    for table in tables:
-        # Look for table rows containing candidate data
-        rows = table.find_all('tr')
-        if len(rows) < 4:  # Skip small tables that aren't results tables
+    for section in precinct_sections:
+        # Extract precinct name
+        precinct_name = section.find('h3').get_text(strip=True)
+        if not precinct_name.startswith('GREENVILLE'):
             continue
             
-        # Extract precinct name from first row if present
-        first_row = rows[0].text.strip()
-        if not first_row.startswith('GREENVILLE'):
-            continue
-            
-        precinct_name = first_row.split('\n')[0].strip()
-        votes = {}
+        # Find all candidate rows
+        candidate_rows = section.find_all('tr', {'class': 'candidate-row'})
         
-        # Each candidate has 2 rows - name row and percentage row
-        for i in range(1, len(rows)-1, 2):
-            candidate_row = rows[i].text.strip()
-            perc_row = rows[i+1].text.strip()
-            
+        votes = {}
+        for row in candidate_rows:
             # Extract candidate name and votes
-            candidate_name = candidate_row.split('\n')[0].strip()
-            if candidate_name not in ['David Atchley', 'Robert E Lee', 'William Timmons']:
-                continue
-                
-            # Extract vote count and percentage
-            vote_text = candidate_row.split('\n')[-1].strip()
-            perc_text = perc_row.strip()
+            name = row.find('td', {'class': 'candidate-name'}).get_text(strip=True)
+            vote_text = row.find('td', {'class': 'votes'}).get_text(strip=True)
             
-            # Clean and parse numbers
+            # Clean and parse the numbers
             vote_count = int(re.sub(r'[^\d]', '', vote_text.split()[0]))
-            percentage = re.search(r'(\d+\.\d+)%', perc_text).group(1)
+            percentage = float(re.search(r'(\d+\.\d+)%', vote_text).group(1))
             
-            votes[candidate_name] = {
+            votes[name] = {
                 'votes': vote_count,
-                'percentage': float(percentage)
+                'percentage': percentage
             }
         
         if votes:
