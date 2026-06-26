@@ -5,6 +5,7 @@ from bs4 import BeautifulSoup
 import time
 import re
 import csv
+import os
 
 BASE_URL = "https://www.enr-scvotes.org/SC/Greenville/126317/web.345435/#/detail/0014?v=375567%2F&voteType=ALL&precinct=ALL&party=ALL"
 
@@ -106,13 +107,26 @@ def save_to_csv(data, filename):
 def check_chrome_installation():
     """Check if Chrome is properly installed"""
     try:
-        # Try to get Chrome version
-        chrome_path = ChromeDriverManager().get_chrome_version()
-        print(f"Chrome found at: {chrome_path}")
-        return True
+        # Try to get Chrome binary location
+        options = webdriver.ChromeOptions()
+        options.binary_location = None  # Force auto-detection
+        service = Service()
+        driver = webdriver.Chrome(options=options, service=service)
+        chrome_path = options.binary_location
+        driver.quit()
+        
+        if chrome_path and os.path.exists(chrome_path):
+            print(f"Chrome found at: {chrome_path}")
+            return True
+        else:
+            print("Chrome not found in default locations. Please install Google Chrome.")
+            return False
     except Exception as e:
-        print(f"Chrome not found: {e}")
-        print("Please install Google Chrome from https://www.google.com/chrome/")
+        print(f"Chrome detection failed: {str(e)}")
+        print("Requirements:")
+        print("1. Install Chrome from https://www.google.com/chrome/")
+        print("2. Ensure Chrome.exe is in your PATH environment variable")
+        print("3. Make sure you're using 64-bit Chrome on 64-bit Windows")
         return False
 
 def main():
