@@ -12,6 +12,12 @@ BASE_URL = "https://www.enr-scvotes.org/SC/Greenville/126317/web.345435/#/detail
 def fetch_page(url):
     """Fetch the webpage content using Selenium"""
     options = webdriver.ChromeOptions()
+    
+    # Set Chrome binary location explicitly
+    chrome_path = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+    if os.path.exists(chrome_path):
+        options.binary_location = chrome_path
+    
     options.add_argument('--headless')  # Run in headless mode
     options.add_argument('--disable-gpu')
     options.add_argument('--no-sandbox')
@@ -19,15 +25,18 @@ def fetch_page(url):
     options.add_argument('user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36')
     
     try:
-        # Explicitly specify ChromeDriver path and version
+        # Explicitly specify ChromeDriver path for 64-bit Windows
         chrome_version = ChromeDriverManager().install()
         print(f"Using ChromeDriver version: {chrome_version}")
         
         # Configure ChromeDriver service
-        service = Service(chrome_version)
-        service.start()
+        service = Service(executable_path=chrome_version)
         
-        driver = webdriver.Chrome(service=service, options=options)
+        # Specify ChromeDriver options
+        driver = webdriver.Chrome(
+            service=service,
+            options=options
+        )
         driver.get(url)
         time.sleep(5)  # Wait for JavaScript to load
         html = driver.page_source
